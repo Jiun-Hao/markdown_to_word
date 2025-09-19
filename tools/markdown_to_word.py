@@ -628,14 +628,14 @@ class MarkdownToWordTool(Tool):
                     run.add_picture(temp_path, width=Inches(5))  # 5英寸宽度
                     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     
-                    # 添加图片说明
-                    if alt_text:
-                        caption_para = doc.add_paragraph()
-                        caption_run = caption_para.add_run(f"图 {alt_text}")
-                        caption_run.font.name = "Microsoft YaHei"
-                        caption_run.font.size = Pt(10)
-                        caption_run.font.italic = True
-                        caption_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    # 不添加图片说明（已注释掉）
+                    # if alt_text:
+                    #     caption_para = doc.add_paragraph()
+                    #     caption_run = caption_para.add_run(f"图 {alt_text}")
+                    #     caption_run.font.name = "Microsoft YaHei"
+                    #     caption_run.font.size = Pt(10)
+                    #     caption_run.font.italic = True
+                    #     caption_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     
                     print("图片插入成功!")
                     
@@ -690,23 +690,21 @@ class MarkdownToWordTool(Tool):
             run.font.bold = True
             run.font.color.rgb = RGBColor(0, 102, 204)  # 蓝色
             
-            # 添加空行
-            doc.add_paragraph()
-            
-            # 添加图片信息
-            info_para = doc.add_paragraph()
-            info_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            info_run = info_para.add_run(f"图片来源: {image_url[:80]}{'...' if len(image_url) > 80 else ''}")
-            info_run.font.name = "Microsoft YaHei"
-            info_run.font.size = Pt(9)
-            info_run.font.color.rgb = RGBColor(128, 128, 128)  # 灰色
-            info_run.font.italic = True
-            
-            # 添加分隔线
-            separator_para = doc.add_paragraph()
-            separator_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            separator_run = separator_para.add_run("─" * 50)
-            separator_run.font.color.rgb = RGBColor(200, 200, 200)  # 浅灰色
+            # 不添加图片来源信息和分隔线（已注释掉）
+            # doc.add_paragraph()
+            # 
+            # info_para = doc.add_paragraph()
+            # info_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            # info_run = info_para.add_run(f"图片来源: {image_url[:80]}{'...' if len(image_url) > 80 else ''}")
+            # info_run.font.name = "Microsoft YaHei"
+            # info_run.font.size = Pt(9)
+            # info_run.font.color.rgb = RGBColor(128, 128, 128)  # 灰色
+            # info_run.font.italic = True
+            # 
+            # separator_para = doc.add_paragraph()
+            # separator_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            # separator_run = separator_para.add_run("─" * 50)
+            # separator_run.font.color.rgb = RGBColor(200, 200, 200)  # 浅灰色
             
         except Exception as e:
             # 如果创建占位符失败，创建最简单的文本
