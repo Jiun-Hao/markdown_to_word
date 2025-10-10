@@ -16,7 +16,6 @@ class MarkdownToWordTool(Tool):
         
         # 尝试多种方式获取参数
         markdown_text = None
-        style_config = ""
         
         # 方法1：直接获取
         if "markdown_text" in tool_parameters:
@@ -30,12 +29,8 @@ class MarkdownToWordTool(Tool):
                     yield self.create_text_message(f"📝 从 '{key}' 参数获取到文本")
                     break
         
-        # 获取样式配置
-        style_config = tool_parameters.get("style_config", "")
-        
         # 调试信息
         yield self.create_text_message(f"📝 Markdown文本: {repr(markdown_text)[:100]}...")
-        yield self.create_text_message(f"🎨 样式配置: {'已提供' if style_config else '使用默认'}")
         
         # 参数验证和处理
         if not markdown_text or markdown_text.strip() == "":
@@ -63,17 +58,10 @@ class MarkdownToWordTool(Tool):
             yield self.create_text_message("🔄 使用示例文本继续转换...")
         
         try:
-            # 解析样式配置
-            styles = self._parse_style_config(style_config)
             yield self.create_text_message("📝 开始转换Markdown到Word文档...")
             
-            # 显示样式配置信息
-            yield self.create_text_message(f"🎨 H1样式: {styles['h1']['font_name']} {styles['h1']['font_size']}号字，{styles['h1']['alignment']}对齐")
-            yield self.create_text_message(f"🎨 H2样式: {styles['h2']['font_name']} {styles['h2']['font_size']}号字，{styles['h2']['alignment']}对齐")
-            yield self.create_text_message(f"🎨 正文样式: {styles['body']['font_name']} {styles['body']['font_size']}号字，{styles['body']['line_spacing']}倍行距")
-            
             # 转换Markdown到Word
-            word_bytes, stats = self._convert_markdown_to_word(markdown_text, styles)
+            word_bytes, stats = self._convert_markdown_to_word(markdown_text)
             
             # 创建临时文件
             with tempfile.NamedTemporaryFile(suffix='.docx', delete=False) as temp_file:
@@ -97,11 +85,11 @@ class MarkdownToWordTool(Tool):
             yield self.create_text_message(f"❌ 转换失败: {str(e)}")
             raise RuntimeError(f"Failed to convert Markdown to Word: {str(e)}")
     
-    def _parse_style_config(self, style_config: str) -> dict:
-        """解析样式配置，如果为空则使用默认样式"""
-        default_styles = {
+    def _get_default_styles(self) -> dict:
+        """获取默认样式配置"""
+        return {
             "h1": {
-                "font_name": "Microsoft YaHei",  # 微软雅黑
+                "font_name": "Microsoft YaHei",
                 "font_size": 18,
                 "color": "000000",
                 "bold": True,
@@ -137,22 +125,8 @@ class MarkdownToWordTool(Tool):
                 "line_spacing": 1.5
             }
         }
-        
-        if not style_config.strip():
-            return default_styles
-        
-        try:
-            custom_styles = json.loads(style_config)
-            # 合并自定义样式和默认样式
-            for key in default_styles:
-                if key in custom_styles:
-                    default_styles[key].update(custom_styles[key])
-            return default_styles
-        except json.JSONDecodeError:
-            # 如果JSON解析失败，返回默认样式
-            return default_styles
     
-    def _convert_markdown_to_word(self, markdown_text: str, styles: dict) -> tuple[bytes, str]:
+    def _convert_markdown_to_word(self, markdown_text: str) -> tuple[bytes, str]:
         """将Markdown文本转换为Word文档"""
         try:
             from docx import Document
@@ -160,6 +134,9 @@ class MarkdownToWordTool(Tool):
             from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
             from docx.enum.style import WD_STYLE_TYPE
             import re
+            
+            # 获取默认样式
+            styles = self._get_default_styles()
             
             # 创建新的Word文档
             doc = Document()
@@ -625,7 +602,7 @@ class MarkdownToWordTool(Tool):
                     print(f"插入图片: {temp_path}")
                     para = doc.add_paragraph()
                     run = para.add_run()
-                    run.add_picture(temp_path, width=Inches(5))  # 5英寸宽度
+                    run.add_picture(temp_path, width=Inches(6))  # 5英寸宽度
                     para.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     
                     # 不添加图片说明（已注释掉）

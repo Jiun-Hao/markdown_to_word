@@ -28,22 +28,6 @@ parameters:
     placeholder:
       en_US: "# My Document\n\n## Introduction\n\nThis is a sample markdown text..."
       zh_Hans: "# 我的文档\n\n## 介绍\n\n这是一个示例markdown文本..."
-  - name: style_config
-    type: string
-    required: false
-    label:
-      en_US: Style Configuration
-      zh_Hans: 样式配置
-      pt_BR: Configuração de Estilo
-    human_description:
-      en_US: "Optional JSON configuration for fonts, sizes, and colors (leave empty for default academic/military style)"
-      zh_Hans: "可选的JSON格式样式配置，包括字体、字号、颜色（留空使用默认的学术/军用样式）"
-      pt_BR: "Configuração JSON opcional para fontes, tamanhos e cores (deixe vazio para estilo acadêmico/militar padrão)"
-    llm_description: "Optional JSON configuration object for customizing document styles including fonts, sizes, and colors for different heading levels and body text"
-    form: llm
-    placeholder:
-      en_US: '{"h1": {"font_size": 18, "bold": true}}'
-      zh_Hans: '{"h1": {"font_size": 18, "bold": true}}'
 extra:
   python:
     source: tools/markdown_to_word.py

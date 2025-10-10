@@ -7,8 +7,8 @@ identity:
     pt_BR: "Conversor Markdown para Word"
   description:
     en_US: "Convert Markdown text to Word documents with customizable formatting"
-    zh_Hans: "将Markdown文本转换为Word文档，支持自定义格式设置"
-    pt_BR: "Converter texto Markdown para documentos Word com formatação personalizável"
+    zh_Hans: "将Markdown文本转换为Word文档"
+    pt_BR: "Converter texto Markdown para documentos Word"
   icon: "icon.svg"
 
 #########################################################################################
