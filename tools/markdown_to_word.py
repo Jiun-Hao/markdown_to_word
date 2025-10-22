@@ -14,6 +14,9 @@ class MarkdownToWordTool(Tool):
         yield self.create_text_message(f"🔍 接收到的参数: {list(tool_parameters.keys())}")
         yield self.create_text_message(f"🔍 参数详情: {str(tool_parameters)[:200]}...")
         
+        # 获取大标题参数（可选）
+        main_title = tool_parameters.get("main_title", "").strip()
+        
         # 尝试多种方式获取参数
         markdown_text = None
         
@@ -31,6 +34,8 @@ class MarkdownToWordTool(Tool):
         
         # 调试信息
         yield self.create_text_message(f"📝 Markdown文本: {repr(markdown_text)[:100]}...")
+        if main_title:
+            yield self.create_text_message(f"📝 大标题: {main_title}")
         
         # 参数验证和处理
         if not markdown_text or markdown_text.strip() == "":
@@ -61,7 +66,7 @@ class MarkdownToWordTool(Tool):
             yield self.create_text_message("📝 开始转换Markdown到Word文档...")
             
             # 转换Markdown到Word
-            word_bytes, stats = self._convert_markdown_to_word(markdown_text)
+            word_bytes, stats = self._convert_markdown_to_word(markdown_text, main_title)
             
             # 创建临时文件
             with tempfile.NamedTemporaryFile(suffix='.docx', delete=False) as temp_file:
@@ -86,39 +91,85 @@ class MarkdownToWordTool(Tool):
             raise RuntimeError(f"Failed to convert Markdown to Word: {str(e)}")
     
     def _get_default_styles(self) -> dict:
-        """获取默认样式配置"""
+        """获取默认样式配置
+        
+        字体字号要求：
+        - 大标题：居中，2号（22pt），方正小标宋
+        - 一级标题（#）：一，黑体，三号（16pt），左对齐
+        - 二级标题（##）：（一），宋体，小三号（15pt），左对齐
+        - 三级标题（###）：1，宋体，小三号（15pt），左对齐
+        - 四级标题（####）：（1），宋体，四号（14pt），左对齐
+        - 五级标题（#####）：①，宋体，四号（14pt），左对齐
+        - 六级标题（######）：a.，宋体，四号（14pt），左对齐
+        - 正文：四号（14pt），宋体（中文）/Times New Roman（英文）
+        """
         return {
-            "h1": {
-                "font_name": "Microsoft YaHei",
-                "font_size": 18,
+            "main_title": {
+                "font_name": "FZXiaoBiaoSong-B05S",  # 方正小标宋
+                "font_name_ascii": "FZXiaoBiaoSong-B05S",
+                "font_size": 22,  # 2号
                 "color": "000000",
-                "bold": True,
+                "bold": False,
                 "alignment": "center"
             },
-            "h2": {
-                "font_name": "Microsoft YaHei",
-                "font_size": 16,
+            "h1": {
+                "font_name": "SimHei",  # 黑体
+                "font_name_ascii": "SimHei",
+                "font_size": 16,  # 三号
                 "color": "000000",
-                "bold": True,
-                "alignment": "left"
+                "bold": False,
+                "alignment": "left",
+                "prefix": "一、"  # 一级标题前缀
+            },
+            "h2": {
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "SimSun",
+                "font_size": 15,  # 小三号
+                "color": "000000",
+                "bold": False,
+                "alignment": "left",
+                "prefix": "（一）"  # 二级标题前缀
             },
             "h3": {
-                "font_name": "Microsoft YaHei",
-                "font_size": 14,
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "SimSun",
+                "font_size": 15,  # 小三号
                 "color": "000000",
-                "bold": True,
-                "alignment": "left"
+                "bold": False,
+                "alignment": "left",
+                "prefix": "1."  # 三级标题前缀
             },
             "h4": {
-                "font_name": "Microsoft YaHei",
-                "font_size": 13,
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "SimSun",
+                "font_size": 14,  # 四号
                 "color": "000000",
-                "bold": True,
-                "alignment": "left"
+                "bold": False,
+                "alignment": "left",
+                "prefix": "（1）"  # 四级标题前缀
+            },
+            "h5": {
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "SimSun",
+                "font_size": 14,  # 四号
+                "color": "000000",
+                "bold": False,
+                "alignment": "left",
+                "prefix": "①"  # 五级标题前缀
+            },
+            "h6": {
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "SimSun",
+                "font_size": 14,  # 四号
+                "color": "000000",
+                "bold": False,
+                "alignment": "left",
+                "prefix": "a."  # 六级标题前缀
             },
             "body": {
-                "font_name": "Microsoft YaHei",
-                "font_size": 12,
+                "font_name": "SimSun",  # 宋体
+                "font_name_ascii": "Times New Roman",  # 英文用Times New Roman
+                "font_size": 14,  # 四号
                 "color": "000000",
                 "bold": False,
                 "alignment": "justify",
@@ -126,11 +177,11 @@ class MarkdownToWordTool(Tool):
             }
         }
     
-    def _convert_markdown_to_word(self, markdown_text: str) -> tuple[bytes, str]:
+    def _convert_markdown_to_word(self, markdown_text: str, main_title: str = "") -> tuple[bytes, str]:
         """将Markdown文本转换为Word文档"""
         try:
             from docx import Document
-            from docx.shared import Inches, Pt, RGBColor
+            from docx.shared import Inches, Pt, RGBColor, Cm
             from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
             from docx.enum.style import WD_STYLE_TYPE
             import re
@@ -141,16 +192,31 @@ class MarkdownToWordTool(Tool):
             # 创建新的Word文档
             doc = Document()
             
-            # 设置页面边距（适合公文格式）
+            # 设置页面边距（符合GB/T 9704-2012党政机关公文格式标准）
+            # 上：3.7cm，下：3.5cm，左：2.8cm，右：2.6cm
             sections = doc.sections
             for section in sections:
-                section.top_margin = Inches(1)
-                section.bottom_margin = Inches(1)
-                section.left_margin = Inches(1.25)
-                section.right_margin = Inches(1.25)
+                section.top_margin = Cm(3.7)  # 3.7cm
+                section.bottom_margin = Cm(3.5)  # 3.5cm
+                section.left_margin = Cm(2.8)  # 2.8cm
+                section.right_margin = Cm(2.6)  # 2.6cm
             
             # 创建自定义样式
             self._create_custom_styles(doc, styles)
+            
+            # 如果有大标题，先添加大标题
+            if main_title:
+                self._add_main_title(doc, main_title, styles['main_title'])
+                # 添加一个空行
+                doc.add_paragraph()
+            
+            # 初始化标题计数器
+            self.h1_counter = 0
+            self.h2_counter = 0
+            self.h3_counter = 0
+            self.h4_counter = 0
+            self.h5_counter = 0
+            self.h6_counter = 0
             
             # 解析Markdown - 处理转义的换行符
             # 先处理可能的转义换行符
@@ -160,7 +226,7 @@ class MarkdownToWordTool(Tool):
             lines = markdown_text.split('\n')
             
             # 统计解析结果
-            h1_count = h2_count = h3_count = h4_count = para_count = 0
+            h1_count = h2_count = h3_count = h4_count = h5_count = h6_count = para_count = 0
             
             for line in lines:
                 line = line.strip()
@@ -174,7 +240,17 @@ class MarkdownToWordTool(Tool):
                     continue
                 
                 # 处理标题（支持有空格和无空格的格式）
-                if line.startswith('####'):
+                if line.startswith('######'):
+                    # 六级标题
+                    title_text = line[6:].strip()
+                    self._add_heading(doc, title_text, 6, styles['h6'])
+                    h6_count += 1
+                elif line.startswith('#####'):
+                    # 五级标题
+                    title_text = line[5:].strip()
+                    self._add_heading(doc, title_text, 5, styles['h5'])
+                    h5_count += 1
+                elif line.startswith('####'):
                     # 四级标题
                     title_text = line[4:].strip()
                     self._add_heading(doc, title_text, 4, styles['h4'])
@@ -206,7 +282,7 @@ class MarkdownToWordTool(Tool):
                     para_count += 1
             
             # 生成统计信息
-            stats = f"H1({h1_count})、H2({h2_count})、H3({h3_count})、H4({h4_count})、段落({para_count})"
+            stats = f"H1({h1_count})、H2({h2_count})、H3({h3_count})、H4({h4_count})、H5({h5_count})、H6({h6_count})、段落({para_count})"
             
             # 保存到字节流
             doc_bytes = io.BytesIO()
@@ -294,37 +370,129 @@ class MarkdownToWordTool(Tool):
             # 如果创建样式失败，继续使用默认样式
             pass
     
-    def _add_heading(self, doc, text: str, level: int, style_config: dict):
-        """添加标题"""
+    def _add_main_title(self, doc, text: str, style_config: dict):
+        """添加大标题"""
         try:
             from docx.shared import Pt, RGBColor
             from docx.enum.text import WD_ALIGN_PARAGRAPH
             
-            # 使用 Word 的标题样式
-            heading = doc.add_heading(text, level=level)
-            
-            # 获取标题的 run 对象来设置样式
-            if heading.runs:
-                run = heading.runs[0]
-            else:
-                # 如果没有 run，创建一个
-                run = heading.add_run(text)
-                heading.clear()  # 清除重复文本
+            # 创建段落
+            para = doc.add_paragraph()
+            run = para.add_run(text)
             
             # 应用字体样式
-            font_name = style_config.get('font_name', 'Microsoft YaHei')
+            font_name = style_config.get('font_name', 'FZXiaoBiaoSong-B05S')
+            font_name_ascii = style_config.get('font_name_ascii', font_name)
+            
             run.font.name = font_name
             # 强制设置字体
             try:
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name_ascii)
                 run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia', font_name)
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name_ascii)
             except:
-                pass  # 如果强制设置失败，使用基本设置
+                pass
             
-            run.font.size = Pt(style_config.get('font_size', 12))
-            run.font.bold = style_config.get('bold', True)
-            run.font.italic = False  # 确保不使用倾斜字体
+            run.font.size = Pt(style_config.get('font_size', 22))
+            run.font.bold = style_config.get('bold', False)
+            run.font.italic = False
+            
+            # 设置颜色
+            color_hex = style_config.get('color', '000000')
+            if len(color_hex) == 6:
+                try:
+                    r = int(color_hex[0:2], 16)
+                    g = int(color_hex[2:4], 16)
+                    b = int(color_hex[4:6], 16)
+                    run.font.color.rgb = RGBColor(r, g, b)
+                except ValueError:
+                    pass
+            
+            # 设置居中对齐
+            para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            
+            # 设置段落间距
+            para.paragraph_format.space_before = Pt(0)
+            para.paragraph_format.space_after = Pt(12)
+                    
+        except Exception as e:
+            # 如果添加失败，添加为普通段落
+            para = doc.add_paragraph(text)
+            para.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    
+    def _get_heading_number(self, level: int, style_config: dict) -> str:
+        """获取标题编号 - 每一级在自己的级别内独立连续编号"""
+        if level == 1:
+            self.h1_counter += 1
+            # 一、二、三、四、五、六、七、八、九、十
+            chinese_nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+            if self.h1_counter <= 10:
+                return f"{chinese_nums[self.h1_counter-1]}、"
+            else:
+                return f"{self.h1_counter}、"
+        elif level == 2:
+            self.h2_counter += 1
+            # （一）、（二）、（三）、（四）、（五）、（六）、（七）、（八）、（九）、（十）
+            chinese_nums = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+            if self.h2_counter <= 10:
+                return f"（{chinese_nums[self.h2_counter-1]}）"
+            else:
+                return f"（{self.h2_counter}）"
+        elif level == 3:
+            self.h3_counter += 1
+            return f"{self.h3_counter}."
+        elif level == 4:
+            self.h4_counter += 1
+            return f"（{self.h4_counter}）"
+        elif level == 5:
+            self.h5_counter += 1
+            # 带圈数字：①②③④⑤⑥⑦⑧⑨⑩
+            circled_nums = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩']
+            if self.h5_counter <= 10:
+                return circled_nums[self.h5_counter-1]
+            else:
+                return f"({self.h5_counter})"
+        elif level == 6:
+            self.h6_counter += 1
+            # 小写字母：a. b. c. ...
+            if self.h6_counter <= 26:
+                return f"{chr(96 + self.h6_counter)}."  # 96 + 1 = 97 = 'a'
+            else:
+                return f"{self.h6_counter}."
+        return ""
+    
+    def _add_heading(self, doc, text: str, level: int, style_config: dict):
+        """添加标题（带自动编号）"""
+        try:
+            from docx.shared import Pt, RGBColor
+            from docx.enum.text import WD_ALIGN_PARAGRAPH
+            
+            # 获取标题编号
+            heading_number = self._get_heading_number(level, style_config)
+            
+            # 创建段落而不是使用Word的标题样式，以便更好地控制格式
+            para = doc.add_paragraph()
+            
+            # 添加编号和标题文本
+            full_text = f"{heading_number}{text}"
+            run = para.add_run(full_text)
+            
+            # 应用字体样式
+            font_name = style_config.get('font_name', 'SimSun')
+            font_name_ascii = style_config.get('font_name_ascii', font_name)
+            
+            run.font.name = font_name
+            # 强制设置字体
+            try:
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name_ascii)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name_ascii)
+            except:
+                pass
+            
+            run.font.size = Pt(style_config.get('font_size', 14))
+            run.font.bold = style_config.get('bold', False)
+            run.font.italic = False
             
             # 设置颜色
             color_hex = style_config.get('color', '000000')
@@ -340,15 +508,15 @@ class MarkdownToWordTool(Tool):
             # 设置段落对齐方式
             alignment = style_config.get('alignment', 'left')
             if alignment == 'center':
-                heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                para.alignment = WD_ALIGN_PARAGRAPH.CENTER
             elif alignment == 'right':
-                heading.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+                para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
             else:
-                heading.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                para.alignment = WD_ALIGN_PARAGRAPH.LEFT
             
             # 设置段落间距
-            heading.paragraph_format.space_before = Pt(12)
-            heading.paragraph_format.space_after = Pt(6)
+            para.paragraph_format.space_before = Pt(12)
+            para.paragraph_format.space_after = Pt(6)
                     
         except Exception as e:
             # 如果添加标题失败，添加为普通段落
@@ -369,14 +537,16 @@ class MarkdownToWordTool(Tool):
             para = doc.add_paragraph()
             run = para.add_run(text)
             
-            # 应用字体样式
-            font_name = style_config.get('font_name', 'Microsoft YaHei')
+            # 应用字体样式（中英文混排）
+            font_name = style_config.get('font_name', 'SimSun')
+            font_name_ascii = style_config.get('font_name_ascii', 'Times New Roman')
+            
             run.font.name = font_name
-            # 强制设置字体
+            # 强制设置字体（中文用宋体，英文用Times New Roman）
             try:
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name_ascii)
                 run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia', font_name)
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name_ascii)
             except:
                 pass  # 如果强制设置失败，使用基本设置
             
@@ -424,13 +594,15 @@ class MarkdownToWordTool(Tool):
             
             # 添加项目符号
             run = para.add_run(f"• {clean_text}")
-            font_name = style_config.get('font_name', 'Microsoft YaHei')
+            font_name = style_config.get('font_name', 'SimSun')
+            font_name_ascii = style_config.get('font_name_ascii', 'Times New Roman')
+            
             run.font.name = font_name
-            # 强制设置字体
+            # 强制设置字体（中文用宋体，英文用Times New Roman）
             try:
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}ascii', font_name_ascii)
                 run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}eastAsia', font_name)
-                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name)
+                run._element.rPr.rFonts.set('{http://schemas.openxmlformats.org/wordprocessingml/2006/main}hAnsi', font_name_ascii)
             except:
                 pass
             

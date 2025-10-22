@@ -12,6 +12,22 @@ description:
     pt_BR: "Converter texto Markdown para documentos Word com formatação personalizável"
   llm: "Convert Markdown text to Word documents (.docx) with customizable formatting for headers, body text, fonts, sizes, and colors. Suitable for academic and military institutions."
 parameters:
+  - name: main_title
+    type: string
+    required: false
+    label:
+      en_US: Main Title
+      zh_Hans: 大标题
+      pt_BR: Título Principal
+    human_description:
+      en_US: "Optional main title to be displayed at the top of the document"
+      zh_Hans: "可选的大标题，将显示在文档最顶部"
+      pt_BR: "Título principal opcional a ser exibido no topo do documento"
+    llm_description: "Optional main title that will be displayed at the top of the document with special formatting (FangZheng XiaoBiaoSong, Size 2, centered)"
+    form: llm
+    placeholder:
+      en_US: "Document Main Title"
+      zh_Hans: "文档大标题"
   - name: markdown_text
     type: string
     required: true
