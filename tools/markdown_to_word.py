@@ -77,12 +77,24 @@ class MarkdownToWordTool(Tool):
             yield self.create_text_message(f"📄 文档解析统计：{stats}")
             yield self.create_text_message(f"📄 文档已生成，包含 {len(markdown_text.split())} 个单词")
             
+            # 生成文件名：使用大标题作为文件名，如果没有大标题则使用默认名称
+            if main_title:
+                # 清理文件名中的非法字符
+                filename = main_title.strip()
+                # 移除Windows和Unix文件系统中的非法字符
+                illegal_chars = ['/', '\\', ':', '*', '?', '"', '<', '>', '|']
+                for char in illegal_chars:
+                    filename = filename.replace(char, '_')
+                filename = f"{filename}.docx"
+            else:
+                filename = "文档.docx"
+            
             # 返回文件
             yield self.create_blob_message(
                 blob=word_bytes,
                 meta={
                     "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    "filename": "自定义的工具.docx"
+                    "filename": filename
                 }
             )
             
@@ -248,26 +260,31 @@ class MarkdownToWordTool(Tool):
                 elif line.startswith('#####'):
                     # 五级标题
                     title_text = line[5:].strip()
+                    self._reset_counters_below(5)  # 重置下级计数器
                     self._add_heading(doc, title_text, 5, styles['h5'])
                     h5_count += 1
                 elif line.startswith('####'):
                     # 四级标题
                     title_text = line[4:].strip()
+                    self._reset_counters_below(4)  # 重置下级计数器
                     self._add_heading(doc, title_text, 4, styles['h4'])
                     h4_count += 1
                 elif line.startswith('###'):
                     # 三级标题
                     title_text = line[3:].strip()
+                    self._reset_counters_below(3)  # 重置下级计数器
                     self._add_heading(doc, title_text, 3, styles['h3'])
                     h3_count += 1
                 elif line.startswith('##'):
                     # 二级标题
                     title_text = line[2:].strip()
+                    self._reset_counters_below(2)  # 重置下级计数器
                     self._add_heading(doc, title_text, 2, styles['h2'])
                     h2_count += 1
                 elif line.startswith('#'):
                     # 一级标题
                     title_text = line[1:].strip()
+                    self._reset_counters_below(1)  # 重置下级计数器
                     self._add_heading(doc, title_text, 1, styles['h1'])
                     h1_count += 1
                 # 处理图片
@@ -420,8 +437,31 @@ class MarkdownToWordTool(Tool):
             para = doc.add_paragraph(text)
             para.alignment = WD_ALIGN_PARAGRAPH.CENTER
     
+    def _reset_counters_below(self, level: int):
+        """重置指定级别以下的所有计数器"""
+        if level <= 1:
+            self.h2_counter = 0
+            self.h3_counter = 0
+            self.h4_counter = 0
+            self.h5_counter = 0
+            self.h6_counter = 0
+        elif level <= 2:
+            self.h3_counter = 0
+            self.h4_counter = 0
+            self.h5_counter = 0
+            self.h6_counter = 0
+        elif level <= 3:
+            self.h4_counter = 0
+            self.h5_counter = 0
+            self.h6_counter = 0
+        elif level <= 4:
+            self.h5_counter = 0
+            self.h6_counter = 0
+        elif level <= 5:
+            self.h6_counter = 0
+    
     def _get_heading_number(self, level: int, style_config: dict) -> str:
-        """获取标题编号 - 每一级在自己的级别内独立连续编号"""
+        """获取标题编号 - 层级化编号，遇到上级标题时重置下级编号"""
         if level == 1:
             self.h1_counter += 1
             # 一、二、三、四、五、六、七、八、九、十
